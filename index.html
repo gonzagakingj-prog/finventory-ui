@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finventory - Fish Vendor Inventory &amp; Sales (UI prototype)</title>
+<!--
+  Finventory v8 - clickable UI prototype, ported from the Java Swing source (Theme, Ui, LoginFrame,
+  DashboardFrame, CRUD panels, Dialogs, Icons). No database: everything lives in memory.
+  Demo account: username "claudia"  password "finventory"   (or create your own account).
+  Add ?empty to the address to start with no data, like a fresh install.
+-->
+<style>
+  :root{
+    --primary:#0E7C86; --primary-dark:#0A4D68; --primary-soft:#E0F2F4; --accent:#FF7A59;
+    --bg:#F0F6F8; --card:#fff; --text:#1B2B34; --muted:#6A7F8C; --border:#D3E2E8; --select:#CDEAEE;
+    --row-alt:#F7FBFC; --success:#2F9E68; --danger:#D9485A; --warning:#E9A23B;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;font-size:13px;color:var(--text);
+       background:#cfdbe1;overflow:hidden;-webkit-font-smoothing:antialiased}
+  button,input,select{font-family:inherit}
+  svg{display:block;flex:none}
+
+  /* ---------- OS window frame ---------- */
+  .win{background:var(--bg);display:flex;flex-direction:column;box-shadow:0 18px 60px rgba(10,40,60,.35),0 0 0 1px rgba(0,0,0,.18);overflow:hidden}
+  .titlebar{height:32px;flex:none;background:#fbf1ef;display:flex;align-items:center;padding:0 0 0 10px;font-size:12px;color:#222;user-select:none}
+  .titlebar .appico{margin-right:8px}
+  .titlebar .t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .titlebar .ctl{display:flex;height:100%}
+  .titlebar .ctl span{width:46px;display:flex;align-items:center;justify-content:center;color:#333}
+  .titlebar .ctl span:hover{background:rgba(0,0,0,.07)}
+  .titlebar .ctl span.x:hover{background:#e81123;color:#fff}
+
+  /* ---------- login ---------- */
+  #loginWrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+  #login{width:480px;height:760px;transform-origin:center center;border-radius:8px 8px 0 0}
+  #login .bgfill{flex:1;background:linear-gradient(180deg,var(--primary-dark),var(--primary));padding:26px;display:flex}
+  #login .card{background:#fff;border-radius:15px;flex:1;padding:28px 32px 24px;display:flex;flex-direction:column;min-height:0}
+  .logo76{align-self:center}
+  .title28{font-size:28px;font-weight:700;color:var(--primary-dark);text-align:center;margin-top:10px;line-height:1.3}
+  .sub13{font-size:13px;color:var(--muted);text-align:center;margin-bottom:20px}
+  .lbl{font-size:12px;font-weight:700;color:var(--muted);margin:0 0 4px 2px}
+  .selector{background:var(--primary-soft);border-radius:10px;padding:4px;display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:8px}
+  .status{height:52px;display:flex;gap:6px;align-items:flex-start;margin-bottom:6px}
+  .status .txt{flex:1;display:flex;gap:8px;font-size:12px;line-height:1.35;padding-top:5px;width:235px}
+  .status .dot{width:10px;height:10px;border-radius:50%;margin-top:3px;flex:none}
+  .status .txt span.m{max-width:235px}
+  .spin{animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* ---------- buttons (RoundedButton) ---------- */
+  .btn{border:0;background:transparent;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+       padding:9px 16px;border-radius:8px;font-weight:700;font-size:13px;line-height:16px;white-space:nowrap;position:relative}
+  .btn:disabled{cursor:default}
+  .btn.primary{background:var(--primary);color:#fff}
+  .btn.primary:hover{background:#0A5F67}.btn.primary:active{background:#064046}
+  .btn.accent{background:var(--accent);color:#fff}
+  .btn.danger{background:var(--danger);color:#fff}
+  .btn.danger:hover{background:#AE3A48}.btn.danger:active{background:#6D2630}
+  .btn.outline{background:#fff;color:var(--primary-dark);box-shadow:inset 0 0 0 1px var(--border)}
+  .btn.outline:hover{background:var(--primary-soft)}.btn.outline:active{background:var(--select)}
+  .btn.ghost{background:rgba(255,255,255,.125);color:#fff}
+  .btn.ghost:hover{background:rgba(255,255,255,.22)}.btn.ghost:active{background:rgba(255,255,255,.27)}
+  .btn.tab{color:var(--muted)}
+  .btn.tab:hover{background:var(--primary-soft)}
+  .btn.tab.on{background:var(--primary);color:#fff}
+  .btn:disabled.primary,.btn:disabled.outline,.btn:disabled.danger{background:#E3EAEE;color:#A9B8C1}
+  .btn.full{width:100%}
+  .btn.big{font-size:15px}
+
+  /* ---------- field box ---------- */
+  .fb{display:flex;align-items:center;gap:8px;background:#fff;border-radius:7px;box-shadow:inset 0 0 0 1px var(--border);padding:2px 8px 2px 12px}
+  .fb:focus-within{box-shadow:inset 0 0 0 1px var(--primary)}
+  .fb input,.fb select{flex:1;min-width:0;border:0;outline:0;background:transparent;padding:8px 0;font-size:14px;color:var(--text);caret-color:var(--primary)}
+  .fb input::selection{background:var(--select)}
+  .fb input[readonly]{color:var(--text)}
+  .fb select{appearance:none;-webkit-appearance:none;cursor:pointer;padding:9px 0}
+  .fb .chev{margin-left:-6px;pointer-events:none}
+  .foot{display:flex;justify-content:center;align-items:center;gap:6px;font-size:11px;color:var(--muted);margin-top:auto;padding-top:0}
+
+  /* ---------- dashboard ---------- */
+  #dashWrap{position:fixed;inset:0;overflow:auto}
+  #dash{min-width:980px;min-height:660px;width:100%;height:100%}
+  .hdr{background:linear-gradient(90deg,var(--primary-dark),var(--primary));padding:12px 22px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none}
+  .brand{display:flex;flex-direction:column}
+  .brand .b1{display:flex;align-items:center;gap:10px;color:#fff;font-size:22px;font-weight:700;line-height:34px}
+  .brand .b2{font-size:12px;color:#BFE3E8;padding-left:40px;line-height:20px;margin-top:-2px}
+  .hright{display:flex;gap:10px;align-items:center}
+  .chip{background:rgba(255,255,255,.14);border-radius:9px;color:#fff;font-weight:700;font-size:12px;display:flex;align-items:center;gap:8px;padding:7px 8px;height:30px}
+  .body{flex:1;min-height:0;display:flex;flex-direction:column;gap:16px;padding:18px 22px 20px}
+  .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;flex:none}
+  .stat{background:#fff;border-radius:10px;box-shadow:inset 0 0 0 1px var(--border);padding:16px;display:flex;gap:14px;align-items:center;min-width:0}
+  .stat.click{cursor:pointer}
+  .stat .badge{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;align-self:center}
+  .stat .tx{display:grid;grid-template-rows:repeat(3,30px);gap:1px;min-width:0;flex:1}
+  .stat .tx>*{display:flex;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stat .t{font-size:12px;font-weight:700;color:var(--muted)}
+  .stat .v{font-size:22px;font-weight:700}
+  .stat .s{font-size:11px;color:var(--muted)}
+  .center{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px}
+  .bar{display:flex;justify-content:space-between;align-items:center;flex:none}
+  .seg{background:#fff;border-radius:10px;box-shadow:inset 0 0 0 1px var(--border);padding:4px;display:flex;gap:4px}
+  .bar .right{display:flex;align-items:center;gap:14px}
+  .date{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+  .pane{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px}
+  .toolbar{display:flex;justify-content:space-between;align-items:center;flex:none}
+  .toolbar .l{display:flex;gap:10px}
+  .toolbar .hint{font-size:12px;color:var(--muted)}
+  .tcard{flex:1;min-height:0;background:#fff;border-radius:9px;box-shadow:inset 0 0 0 1px var(--border);padding:6px;display:flex}
+  .tscroll{flex:1;overflow:auto;border-radius:6px}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:#B9CDD6;border-radius:5px;border:2px solid #fff}
+  ::-webkit-scrollbar-thumb:hover{background:#9DB8C4}
+  ::-webkit-scrollbar-track{background:#fff}
+  table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:13px}
+  th{height:38px;background:var(--primary-soft);color:var(--primary-dark);font-size:12px;font-weight:700;text-align:left;padding:0 12px;position:sticky;top:0;z-index:1}
+  td{height:34px;padding:0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  tr.r:nth-child(even) td{background:#fff}
+  tr.r:nth-child(odd) td{background:var(--row-alt)}
+  tr.r.sel td{background:var(--select)}
+  th.n,td.n{text-align:right}
+  col.id{width:60px}
+
+  /* ---------- dialogs ---------- */
+  .scrim{position:fixed;inset:0;background:rgba(10,30,40,.28);display:flex;align-items:center;justify-content:center;z-index:50}
+  .dlg{background:var(--bg);min-width:400px;max-width:94vw;box-shadow:0 18px 60px rgba(10,40,60,.45),0 0 0 1px rgba(0,0,0,.2);display:flex;flex-direction:column;border-radius:8px 8px 0 0;overflow:hidden;animation:pop .12s ease-out}
+  @keyframes pop{from{transform:scale(.97);opacity:.4}to{transform:none;opacity:1}}
+  .dlg .in{padding:20px 24px 18px;display:flex;flex-direction:column;gap:14px}
+  .dlg .head{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:700;color:var(--primary-dark)}
+  .dlg .rows{display:flex;flex-direction:column}
+  .dlg .rows .lbl{margin-top:10px}
+  .dlg .rows .lbl:first-child{margin-top:0}
+  .dlg .err{font-size:12px;color:var(--danger);min-height:15px;max-width:370px}
+  .dlg .btns{display:flex;justify-content:flex-end;gap:10px}
+  .dlg .msg{display:flex;gap:16px;align-items:center;font-size:14px;width:340px;line-height:1.4}
+  .avail{font-size:12px;font-weight:700;color:var(--primary);margin-top:4px}
+  textarea.log{width:100%;height:130px;border:0;border-radius:9px;box-shadow:inset 0 0 0 1px var(--border);padding:6px 8px;font-size:12px;resize:none;font-family:inherit;outline:0;background:#fff;color:var(--text)}
+  .hint2{font-size:12px;color:var(--muted);width:380px;line-height:1.4}
+  .tip{position:fixed;background:var(--primary-dark);color:#fff;padding:4px 8px;font-size:12px;border-radius:2px;z-index:99;pointer-events:none;max-width:340px}
+  table.bd{width:100%;table-layout:auto}
+  .tight td:last-child{font-weight:700}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+/* =====================================================================  helpers + theme */
+const PESO = "₱";
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const fmt = v => v.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const money = v => PESO + " " + fmt(v);
+const kg = v => fmt(v) + " kg";
+const round2 = v => Math.round((v + Number.EPSILON) * 100) / 100;
+const parseNum = s => { const t = String(s).trim().replace(/,/g,""); if(!/^[-+]?(\d+\.?\d*|\.\d+)$/.test(t)) throw new Error("NaN"); return parseFloat(t); };
+const iso = d => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const today = () => iso(new Date());
+const daysAgo = n => { const d = new Date(); d.setDate(d.getDate()-n); return iso(d); };
+
+/* =====================================================================  icons (port of Icons.java, 24x24 grid) */
+const ICON = {
+  FISH:  c => `<mask id="fm"><rect width="24" height="24" fill="#fff"/><circle cx="7.3" cy="11.3" r="1.3" fill="#000"/></mask><g mask="url(#fm)" fill="${c}"><ellipse cx="10.25" cy="12" rx="7.75" ry="5.5"/><path d="M15.5 12 22 6.2 22 17.8Z"/></g>`,
+  PLUS:  c => `<g stroke="${c}" stroke-width="2.6" stroke-linecap="round"><path d="M12 5V19M5 12H19"/></g>`,
+  EDIT:  c => `<g fill="${c}" transform="rotate(45 12 12)"><rect x="10" y="2" width="4" height="13" rx="1.5"/><path d="M10 16.5 14 16.5 12 21.5Z"/></g><path d="M13 21.5H20.5" stroke="${c}" stroke-width="2" stroke-linecap="round"/>`,
+  TRASH: c => `<g fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 6.5H19.5M9 6.5V4H15V6.5M6.5 6.5 7.5 20H16.5L17.5 6.5"/><path stroke-width="1.7" d="M10.2 10V16.5M13.8 10V16.5"/></g>`,
+  COIN:  c => `<g fill="none" stroke="${c}" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" stroke-width="1.8"/><g stroke-width="1.7"><path d="M10 7.5V17M10 7.5H13Q16 7.5 16 10.3Q16 13 13 13H10M7.8 9.4H16.6M7.8 11.4H16.6"/></g></g>`,
+  WALLET:c => `<g fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="3.5"/><path d="M5.5 6 15.5 3.2 17 6"/><rect x="14" y="11" width="7" height="4.6" rx="2.3"/></g><circle cx="17" cy="13.3" r=".9" fill="${c}"/>`,
+  USER:  c => `<g fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7.8" r="4"/><path d="M4.5 20.5Q4.5 14.5 12 14.5Q19.5 14.5 19.5 20.5"/></g>`,
+  LOCK:  c => `<rect x="5" y="10.5" width="14" height="10.5" rx="3.5" fill="${c}"/><path d="M8.5 10.5V8C8.5 3.2 15.5 3.2 15.5 8V10.5" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`,
+  LOGOUT:c => `<g fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H6Q4.5 4 4.5 5.5V18.5Q4.5 20 6 20H10M9.5 12H20M16 8 20 12 16 16"/></g>`,
+  REFRESH:c=> `<path d="M17.36 7.5A7 7 0 1 0 17.36 16.5" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round"/><path d="M19.67 13.74 19.96 18.69 14.76 14.31Z" fill="${c}"/>`,
+  DATABASE:c=>`<g fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6V18M19 6V18M5 12A7 2.5 0 0 0 19 12M5 18A7 2.5 0 0 0 19 18"/></g>`,
+  SERVER:c => `<g fill="none" stroke="${c}" stroke-width="2"><rect x="3" y="3.5" width="18" height="7" rx="2.5"/><rect x="3" y="13.5" width="18" height="7" rx="2.5"/></g><circle cx="6.95" cy="7.05" r=".95" fill="${c}"/><circle cx="6.95" cy="17.05" r=".95" fill="${c}"/>`,
+  COMPUTER:c=> `<g fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M12 16V20M8 20.2H16"/></g>`,
+  WIFI:  c => `<g fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round"><path d="M14.97 16.03A4.2 4.2 0 0 0 9.03 16.03M17.8 13.2A8.2 8.2 0 0 0 6.2 13.2M20.63 10.37A12.2 12.2 0 0 0 3.37 10.37"/></g><circle cx="12" cy="19" r="1.4" fill="${c}"/>`,
+  CHART: c => `<g fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 17.5 9 12 13 15.5 20 7.5M15 6.5H20.5V12"/></g>`,
+  BOX:   c => `<g fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="9" width="16" height="11" rx="2"/><rect x="3" y="4.5" width="18" height="4.5" rx="1.5"/><path d="M10 13H14"/></g>`,
+  CART:  c => `<path d="M2.5 4.5H5.5L8 15.5H18.5L20.5 8H6.2" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9.5" cy="19.3" r="1.7" fill="${c}"/><circle cx="17" cy="19.3" r="1.7" fill="${c}"/>`,
+  CALENDAR:c=>`<g fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round"><rect x="4" y="5.5" width="16" height="14.5" rx="3.5"/><path d="M4 10.5H20M8.5 3.5V7.5M15.5 3.5V7.5"/></g>`,
+  CHECK: c => `<path d="M5 12.5 10 17.5 19 7" fill="none" stroke="${c}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>`,
+  CLOSE: c => `<path d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5" fill="none" stroke="${c}" stroke-width="2.6" stroke-linecap="round"/>`,
+  CHEVRON:c=> `<path d="M6.5 9.5 12 15 17.5 9.5" fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`,
+  INFO:  c => `<circle cx="12" cy="12" r="10.5" fill="${c}"/><circle cx="12" cy="7.1" r="1.3" fill="#fff"/><path d="M12 10.8V17.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>`,
+  WARNING:c=> `<path d="M12 3.8 21 19.5 3 19.5Z" fill="${c}" stroke="${c}" stroke-width="3" stroke-linejoin="round"/><path d="M12 9.5V14" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.1" r="1.2" fill="#fff"/>`,
+  ERROR: c => `<circle cx="12" cy="12" r="10.5" fill="${c}"/><path d="M8.3 8.3 15.7 15.7M15.7 8.3 8.3 15.7" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>`,
+  SUCCESS:c => `<circle cx="12" cy="12" r="10.5" fill="${c}"/><path d="M7 12.3 10.6 15.9 17 8.8" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`,
+};
+const icon = (k, size = 16, color = "currentColor", cls = "") =>
+  `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${ICON[k](color)}</svg>`;
+const badge = (k, size, color) =>
+  `<div class="badge" style="width:${size}px;height:${size}px;background:${color}22">${icon(k, Math.round(size*5/9), color)}</div>`;
+const appLogo = size => `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><defs><linearGradient id="lg${size}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0E7C86"/><stop offset="1" stop-color="#0A4D68"/></linearGradient></defs><rect width="${size}" height="${size}" rx="${size/4}" fill="url(#lg${size})"/><svg x="${size/8}" y="${size/8}" width="${size*.75}" height="${size*.75}" viewBox="0 0 24 24">${ICON.FISH("#fff")}</svg></svg>`;
+
+/* =====================================================================  in-memory "database" */
+const params = new URLSearchParams(location.search);
+const DB = { users:[{id:1,username:"claudia",password:"finventory"}], nextId:{stock:1,sale:1,exp:1,user:2}, stocks:[], sales:[], expenses:[] };
+(function seed(){
+  if (params.has("empty")) return;
+  const T = today();
+  const st = (fish,i,l,p)=>DB.stocks.push({id:DB.nextId.stock++,user:1,fish,incoming:i,leftover:l,price:p,date:T});
+  st("Bangus",40,5,180); st("Galunggong",25,3,160); st("Tilapia",30,0,120); st("Tuna",18,2,320);
+  const sl = (fish,k,p,d)=>DB.sales.push({id:DB.nextId.sale++,user:1,fish,kg:k,price:p,total:round2(k*p),date:d});
+  sl("Bangus",12,180,T); sl("Bangus",10,185,T); sl("Tilapia",12,120,T); sl("Galunggong",10,160,T); sl("Tuna",6.5,320,T);
+  sl("Bangus",30,175,daysAgo(1)); sl("Tilapia",22,115,daysAgo(1)); sl("Tuna",9,310,daysAgo(2)); sl("Galunggong",28,150,daysAgo(3));
+  sl("Bangus",35,180,daysAgo(4)); sl("Tilapia",18,120,daysAgo(5)); sl("Tuna",11,315,daysAgo(6));
+  const ex = (cat,desc,amt,d)=>DB.expenses.push({id:DB.nextId.exp++,user:1,cat,desc,amount:amt,date:d});
+  ex("CAPITAL","Starting capital",15000,daysAgo(6)); ex("FISH_PURCHASE","Bangus batch",3200,T); ex("FISH_PURCHASE","Tilapia + Galunggong",2600,T);
+  ex("OPERATING_EXPENSE","Ice",350,T); ex("OPERATING_EXPENSE","Plastic bags",120,T); ex("FISH_PURCHASE","Tuna",4800,daysAgo(2)); ex("OPERATING_EXPENSE","Transport",400,daysAgo(1));
+})();
+const CATS = [["CAPITAL","Capital"],["FISH_PURCHASE","Fish Purchase"],["OPERATING_EXPENSE","Operating Expense"]];
+const catLabel = c => (CATS.find(x=>x[0]===c)||[0,c])[1];
+const inPeriod = (d, weekly) => d >= (weekly ? daysAgo(6) : today()) && d <= today();
+
+const S = { mode:"LOCAL", centralHost:null, centralSaved:{host:"",port:3307,user:"finventory_central",hasPw:false}, user:null, weekly:false, tab:0, sel:[null,null,null] };
+const describe = () => S.mode==="LOCAL" ? "Local  127.0.0.1:3306" : (S.centralHost ? `Central  ${S.centralHost}:${S.centralSaved.port}` : "Central  (searching network)");
+
+const stockSold = s => round2(DB.sales.filter(x=>x.user===s.user&&x.date===s.date&&x.fish.toLowerCase()===s.fish.toLowerCase()).reduce((a,b)=>a+b.kg,0));
+const todayStocks = () => DB.stocks.filter(s=>s.user===S.user.id&&s.date===today()).sort((a,b)=>a.fish.localeCompare(b.fish)).map(s=>{const sold=stockSold(s);return {...s,sold,remaining:round2(s.incoming+s.leftover-sold)}});
+const sales = () => DB.sales.filter(s=>s.user===S.user.id&&inPeriod(s.date,S.weekly)).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+const expenses = () => DB.expenses.filter(s=>s.user===S.user.id&&inPeriod(s.date,S.weekly)).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+
+class UserError extends Error{}
+const stockRow = (fish,date) => DB.stocks.find(s=>s.user===S.user.id&&s.date===date&&s.fish.toLowerCase()===fish.toLowerCase());
+const stockRemaining = s => round2(s.incoming+s.leftover-stockSold(s));
+function deductStock(fish,date,k){
+  const s = stockRow(fish,date);
+  if(!s) return;                                         // older day without a stock row: nothing to adjust
+  if(k > stockRemaining(s)+1e-9) throw new UserError(`Not enough stock: only ${fmt(stockRemaining(s))} kg of ${s.fish} left.`);
+}
+const api = {
+  addStock(fish,i,l,p){ const s=stockRow(fish,today());
+    if(s){ s.incoming=round2(s.incoming+i); s.leftover=round2(s.leftover+l); if(p>0) s.price=p; }
+    else DB.stocks.push({id:DB.nextId.stock++,user:S.user.id,fish:fish.trim(),incoming:i,leftover:l,price:p,date:today()}); },
+  editStock(id,fish,i,l,p){ const s=DB.stocks.find(x=>x.id===id); if(!s) throw new UserError("This stock record no longer exists.");
+    const sold=stockSold(s);
+    if(sold>0 && s.fish.toLowerCase()!==fish.toLowerCase()) throw new UserError("The fish type cannot be renamed after sales were recorded for it.");
+    if(i+l < sold-1e-9) throw new UserError(`Total weight (${fmt(i+l)} kg) cannot be less than the already sold weight (${fmt(sold)} kg).`);
+    const dup=DB.stocks.find(x=>x.id!==id&&x.user===s.user&&x.date===s.date&&x.fish.toLowerCase()===fish.toLowerCase());
+    if(dup) throw new UserError(`Another stock entry for '${fish}' already exists today.`);
+    Object.assign(s,{fish:fish.trim(),incoming:i,leftover:l,price:p}); },
+  deleteStock(id){ DB.stocks=DB.stocks.filter(x=>x.id!==id); },
+  recordSale(fish,k,p){ deductStock(fish,today(),k); DB.sales.push({id:DB.nextId.sale++,user:S.user.id,fish,kg:k,price:p,total:round2(k*p),date:today()}); },
+  updateSale(id,k,p){ const s=DB.sales.find(x=>x.id===id); if(!s) throw new UserError("This sale no longer exists.");
+    const d=k-s.kg; if(d>0) deductStock(s.fish,s.date,d); Object.assign(s,{kg:k,price:p,total:round2(k*p)}); },
+  deleteSale(id){ DB.sales=DB.sales.filter(x=>x.id!==id); },
+  addExpense(c,d,a){ DB.expenses.push({id:DB.nextId.exp++,user:S.user.id,cat:c,desc:d,amount:a,date:today()}); },
+  updateExpense(id,c,d,a){ const e=DB.expenses.find(x=>x.id===id); if(!e) throw new UserError("This entry no longer exists."); Object.assign(e,{cat:c,desc:d,amount:a}); },
+  deleteExpense(id){ DB.expenses=DB.expenses.filter(x=>x.id!==id); },
+};
+
+/* =====================================================================  tooltips */
+let tipEl;
+document.addEventListener("mouseover",e=>{ const t=e.target.closest("[data-tip]"); if(!t) return; tipEl?.remove();
+  tipEl=document.createElement("div"); tipEl.className="tip"; tipEl.textContent=t.dataset.tip; document.body.appendChild(tipEl);
+  const r=t.getBoundingClientRect(); tipEl.style.left=Math.min(r.left,innerWidth-360)+"px"; tipEl.style.top=(r.bottom+6)+"px"; });
+document.addEventListener("mouseout",e=>{ if(e.target.closest("[data-tip]")){tipEl?.remove();tipEl=null;} });
+document.addEventListener("click",()=>{tipEl?.remove();tipEl=null;},true);
+
+/* =====================================================================  modal dialogs (Dialogs.java) */
+function windowChrome(title, {max=false}={}){
+  return `<div class="titlebar"><span class="appico">${appLogo(16)}</span><span class="t">${esc(title)}</span><div class="ctl">${max?`<span>${"&#8212;"}</span><span>&#9744;</span>`:""}<span class="x">&#10005;</span></div></div>`;
+}
+function modal({title, iconKey, iconColor="#0E7C86", build, buttons, onClose}){
+  const scrim=document.createElement("div"); scrim.className="scrim";
+  scrim.innerHTML=`<div class="dlg">${windowChrome(title)}<div class="in">${iconKey?`<div class="head">${icon(iconKey,24,iconColor)}<span>${esc(title)}</span></div>`:""}<div class="rows"></div><div><div class="err"></div></div><div class="btns"></div></div></div>`;
+  document.body.appendChild(scrim);
+  const rows=$(".rows",scrim), err=$(".err",scrim), btns=$(".btns",scrim);
+  const api2={ scrim, rows, close(v){ scrim.remove(); document.removeEventListener("keydown",key,true); onClose?.(v); }, error(t){ err.textContent=t; } };
+  function key(e){ if(e.key==="Escape"){e.stopPropagation(); api2.close(false);} else if(e.key==="Enter" && e.target.tagName!=="TEXTAREA" && !e.target.closest(".btn")){ const d=$(".btn.default",scrim); if(d&&!d.disabled){e.preventDefault();d.click();} } }
+  document.addEventListener("keydown",key,true);
+  $(".x",scrim).onclick=()=>api2.close(false);
+  build?.(rows,api2);
+  buttons(btns,api2);
+  setTimeout(()=>($("input:not([readonly]),select",rows)||$(".btn.default",scrim))?.focus(),0);
+  return api2;
+}
+const mkBtn=(text,style,iconKey,onclick,{def=false}={})=>{ const b=document.createElement("button"); b.className=`btn ${style}${def?" default":""}`;
+  const col = style==="outline" ? "#0E7C86" : "#fff"; b.innerHTML=(iconKey?icon(iconKey,16,col):"")+`<span>${esc(text)}</span>`; b.onclick=onclick; return b; };
+function messageDialog(title,text,kind="INFO"){
+  const map={INFO:["INFO","#0E7C86"],SUCCESS:["SUCCESS","#2F9E68"],WARNING:["WARNING","#E9A23B"],ERROR:["ERROR","#D9485A"]}[kind];
+  return new Promise(res=>modal({title, onClose:res,
+    build:(rows)=>{ rows.innerHTML=`<div class="msg">${icon(map[0],36,map[1])}<div>${esc(text).replace(/\n/g,"<br>")}</div></div>`; },
+    buttons:(b,m)=>{ b.append(mkBtn("OK","outline",null,()=>m.close(true),{def:true})); }}));
+}
+const infoDlg=(t,x)=>messageDialog(t,x,"INFO"), warnDlg=(t,x)=>messageDialog(t,x,"WARNING"), errDlg=(t,x)=>messageDialog(t,x,"ERROR");
+function confirmDialog(title,text,yes,danger){
+  return new Promise(res=>modal({title, onClose:v=>res(!!v),
+    build:(rows)=>{ rows.innerHTML=`<div class="msg">${icon("WARNING",36,"#E9A23B")}<div>${esc(text).replace(/\n/g,"<br>")}</div></div>`; },
+    buttons:(b,m)=>{ b.append(mkBtn("Cancel","outline",null,()=>m.close(false)), mkBtn(yes,danger?"danger":"primary",null,()=>m.close(true),{def:true})); }}));
+}
+const fieldBox=(iconKey,color,inner)=>`<div class="fb">${iconKey?icon(iconKey,18,color):""}${inner}</div>`;
+function formDialog({title,iconKey,fields,submitText,submitIcon="CHECK",submit,extra}){
+  return new Promise(res=>modal({title,iconKey,onClose:res,
+    build:(rows,m)=>{
+      rows.innerHTML=fields.map((f,i)=>{
+        if(f.raw) return f.raw;
+        const input = f.select ? `<select id="f${i}">${f.select.map(o=>`<option>${esc(o)}</option>`).join("")}</select>${icon("CHEVRON",14,"#6A7F8C","chev")}`
+                               : `<input id="f${i}" type="${f.type||"text"}" value="${esc(f.value||"")}" ${f.readonly?"readonly":""} autocomplete="off" spellcheck="false">`;
+        return `<div class="lbl">${esc(f.label)}</div>${fieldBox(f.icon,f.iconColor||"#0E7C86",input)}`;
+      }).join("");
+      extra?.(rows,m);
+    },
+    buttons:(b,m)=>{ b.append(mkBtn("Cancel","outline",null,()=>m.close(false)),
+      mkBtn(submitText,"primary",submitIcon,()=>{ const vals=fields.map((f,i)=>f.raw?null:$("#f"+i,m.rows)); const e=submit(vals,m); if(e) m.error(e); else m.close(true); },{def:true})); }}));
+}
+
+/* =====================================================================  LOGIN */
+let probe=0;
+function showLogin(){
+  const root=$("#app");
+  root.innerHTML=`<div id="loginWrap"><div id="login" class="win">${windowChrome("Finventory - Log In")}
+    <div class="bgfill"><div class="card">
+      <div class="logo76">${appLogo(76)}</div>
+      <div class="title28">Finventory</div>
+      <div class="sub13">Fish Vendor Inventory &amp; Sales</div>
+      <div class="lbl">Connect to</div>
+      <div class="selector"><button class="btn tab" id="mLocal"></button><button class="btn tab" id="mCentral"></button></div>
+      <div class="status"><div class="txt"><span class="dot" id="dot"></span><span class="m" id="stxt"> </span></div>
+        <button class="btn tab" id="recheck" style="padding:6px 8px" data-tip="Check the connection again">${icon("REFRESH",16,"#0E7C86")}</button></div>
+      <button class="btn outline full" id="cfg" style="margin-bottom:14px">${icon("SERVER",16,"#0E7C86")}<span>Test / Configure Connection</span></button>
+      <div class="lbl">Username</div>
+      <div style="margin-bottom:12px">${fieldBox("USER","#0E7C86",'<input id="u" autocomplete="off" spellcheck="false">')}</div>
+      <div class="lbl">Password</div>
+      <div style="margin-bottom:20px">${fieldBox("LOCK","#0E7C86",'<input id="p" type="password">')}</div>
+      <button class="btn primary full big" id="go" style="margin-bottom:10px">${icon("LOGOUT",16,"#fff")}<span>Log In</span></button>
+      <button class="btn outline full" id="mk" style="margin-bottom:14px">${icon("USER",16,"#0E7C86")}<span>Create Account</span></button>
+      <div class="foot">${icon("DATABASE",14,"#6A7F8C")}<span>Database: FINVENTORYDB_NEW</span></div>
+    </div></div></div></div>`;
+  const fit=()=>{ const s=Math.min(1,(innerHeight-16)/760,(innerWidth-16)/480); $("#login").style.transform=`scale(${s})`; };
+  fit(); window.onresize=fit;
+  $("#mLocal").onclick=()=>selectMode("LOCAL"); $("#mCentral").onclick=()=>selectMode("CENTRAL");
+  $("#recheck").onclick=checkConnection;
+  $("#cfg").onclick=async()=>{ if(await connectionDialog()) selectMode("CENTRAL"); else checkConnection(); };
+  $("#go").onclick=handleLogin; $("#mk").onclick=createAccountDialog;
+  $("#login").addEventListener("keydown",e=>{ if(e.key==="Enter" && !document.querySelector(".scrim")) handleLogin(); });
+  selectMode(S.mode);
+  setTimeout(()=>$("#u").focus(),50);
+}
+function selectMode(m){
+  S.mode=m; const local=m==="LOCAL";
+  const lb=$("#mLocal"), cb=$("#mCentral");
+  lb.classList.toggle("on",local); cb.classList.toggle("on",!local);
+  lb.innerHTML=icon("COMPUTER",16,local?"#fff":"#6A7F8C")+"<span>Local Database</span>";
+  cb.innerHTML=icon("SERVER",16,local?"#6A7F8C":"#fff")+"<span>Central Database</span>";
+  lb.style.justifyContent=cb.style.justifyContent="center";
+  checkConnection();
+}
+function setStatus(color,text){
+  const dot=$("#dot"); if(!dot) return; dot.style.background=color;
+  const short=text.length>130?text.slice(0,127)+"...":text; const t=$("#stxt");
+  t.textContent=short; t.style.color=color==="#D9485A"?"#D9485A":"#1B2B34"; t.dataset.tip=text;
+}
+function checkConnection(){
+  const ticket=++probe, mode=S.mode; const svg=$("#recheck svg"); svg?.classList.add("spin");
+  setStatus("#E9A23B", mode==="CENTRAL"?"Searching the network for the central database...":"Checking the local database...");
+  setTimeout(()=>{ if(ticket!==probe) return; $("#recheck svg")?.classList.remove("spin");
+    if(mode==="CENTRAL" && !S.centralHost) S.centralHost=S.centralSaved.host||"192.168.1.20";
+    setStatus("#2F9E68","Connected  ·  "+describe().trim().replace(/\s{2,}/g," ")); }, mode==="CENTRAL"?1300:600);
+}
+function handleLogin(){
+  const u=$("#u").value.trim(), p=$("#p").value;
+  if(!u||!p){ warnDlg("Missing information","Please enter your username and password."); return; }
+  const btn=$("#go"); btn.disabled=true; btn.lastElementChild.textContent="Connecting..."; $("#mk").disabled=true;
+  setTimeout(async()=>{
+    btn.disabled=false; btn.lastElementChild.textContent="Log In"; $("#mk").disabled=false;
+    const found=DB.users.find(x=>x.username.toLowerCase()===u.toLowerCase()&&x.password===p);
+    if(!found){ await errDlg("Log In Failed","Invalid username or password."); $("#p").value=""; $("#p").focus(); }
+    else { S.user=found; showDashboard(); }
+  },700);
+}
+async function createAccountDialog(){
+  const ok=await formDialog({title:"Create Vendor Account",iconKey:"USER",submitText:"Create Account",
+    fields:[{label:"New username  (at least 3 characters)",icon:"USER"},{label:"Password  (at least 6 characters)",icon:"LOCK",type:"password"},{label:"Confirm password",icon:"LOCK",type:"password"}],
+    submit:([n,p1,p2])=>{ const name=n.value.trim();
+      if(name.length<3) return "Username must be at least 3 characters long.";
+      if(name.length>50) return "Username must be 50 characters or less.";
+      if(p1.value.length<6) return "Password must be at least 6 characters long.";
+      if(p1.value!==p2.value) return "The two passwords do not match.";
+      if(DB.users.some(u=>u.username.toLowerCase()===name.toLowerCase())) return "That username is already taken. Please choose another one.";
+      DB.users.push({id:DB.nextId.user++,username:name,password:p1.value}); $("#u").value=name; return null; }});
+  if(ok){ await messageDialog("Account Created","Your account was created. You can log in now.","SUCCESS"); $("#p").focus(); }
+}
+function connectionDialog(){
+  const c=S.centralSaved; let found=null, saved=false;
+  return new Promise(res=>modal({title:"Central Database Connection",iconKey:"SERVER",onClose:()=>res(saved),
+    build:(rows)=>{ rows.innerHTML=`<div class="hint2" style="margin-bottom:12px">Type the IP address (or computer name) of the server computer. Leave it empty to find the server automatically on this Wi-Fi. If the server's IP changes later, the app searches for it again by itself.</div>
+      <div class="lbl">Server IP address or computer name  (empty = auto-detect)</div>${fieldBox("WIFI","#0E7C86",`<input id="ch" value="${esc(c.host)}">`)}
+      <div class="lbl">Port</div>${fieldBox("DATABASE","#0E7C86",`<input id="cp" value="${c.port}">`)}
+      <div class="lbl">Database username</div>${fieldBox("USER","#0E7C86",`<input id="cu" value="${esc(c.user)}">`)}
+      <div class="lbl">${c.hasPw?"Database password  (empty = keep the saved one)":"Database password"}</div>${fieldBox("LOCK","#0E7C86",'<input id="cw" type="password">')}
+      <div style="margin-top:14px"><textarea class="log" id="clog" readonly></textarea></div>
+      <div id="cres" style="font-size:12px;font-weight:700;color:#6A7F8C;margin:4px 2px 0;max-width:370px;min-height:16px"></div>`; },
+    buttons:(b,m)=>{
+      const setRes=(col,t)=>{ const r=$("#cres",m.rows); r.style.color=col; r.textContent=t; };
+      const readPort=()=>{ const p=parseInt($("#cp",m.rows).value.trim(),10); if(p>=1&&p<=65535&&/^\d+$/.test($("#cp",m.rows).value.trim())) return p; setRes("#D9485A","Port must be a number between 1 and 65535 (the central server uses 3307)."); return null; };
+      const test=mkBtn("Test Connection","outline","REFRESH",()=>{
+        const port=readPort(); if(!port) return; if(!$("#cw",m.rows).value && !c.hasPw){ setRes("#D9485A","Enter the database password to test the connection."); return; }
+        const host=$("#ch",m.rows).value.trim(), log=$("#clog",m.rows); log.value=""; test.disabled=save.disabled=true; test.lastElementChild.textContent="Testing..."; setRes("#E9A23B","Testing...");
+        const lines= host ? [`Trying ${host}:${port} ...`,`Server reached.`,`Logging in as ${$("#cu",m.rows).value.trim()} ...`,`Database FINVENTORYDB_NEW found.`]
+                          : [`No address given - searching this network for port ${port} ...`,`Checking 192.168.1.1 - 192.168.1.254 ...`,`Found a server at 192.168.1.20.`,`Logging in as ${$("#cu",m.rows).value.trim()} ...`,`Database FINVENTORYDB_NEW found.`];
+        let i=0; const t=setInterval(()=>{ if(i<lines.length){ log.value+=lines[i++]+"\n"; log.scrollTop=log.scrollHeight; } else { clearInterval(t);
+          found=host||"192.168.1.20"; test.disabled=save.disabled=false; test.lastElementChild.textContent="Test Connection"; setRes("#2F9E68",`Connection successful. Central server found at ${found}:${port}.`); } },420);
+      });
+      const save=mkBtn("Save","primary","CHECK",()=>{
+        const port=readPort(); if(!port) return; if(!$("#cu",m.rows).value.trim()){ setRes("#D9485A","Enter the database username."); return; }
+        const pw=$("#cw",m.rows).value; if(!pw && !c.hasPw){ setRes("#D9485A","Enter the database password."); return; }
+        Object.assign(c,{host:$("#ch",m.rows).value.trim(),port,user:$("#cu",m.rows).value.trim(),hasPw:true}); S.centralHost=found||c.host||null; saved=true; m.close(true); },{def:true});
+      b.append(mkBtn("Cancel","outline",null,()=>m.close(false)),test,save);
+    }}));
+}
+
+/* =====================================================================  DASHBOARD */
+function showDashboard(){
+  window.onresize=null; S.tab=0; S.weekly=false; S.sel=[null,null,null];
+  const tabs=[["Stocks","BOX"],["Sales","CART"],["Capital & Expenses","WALLET"]];
+  $("#app").innerHTML=`<div id="dashWrap"><div id="dash" class="win">${windowChrome("Finventory - Fish Vendor Dashboard",{max:true})}
+    <div class="hdr">
+      <div class="brand"><div class="b1">${icon("FISH",30,"#fff")}<span>Finventory</span></div><div class="b2">Fish Vendor Inventory &amp; Sales</div></div>
+      <div class="hright">
+        <div class="chip" data-tip="${S.mode==="LOCAL"?"Working on the database installed on this computer":"Working on the central database (address is found automatically)"}">${icon(S.mode==="LOCAL"?"COMPUTER":"WIFI",16,"#fff")}<span id="conn">${esc(describe())}</span></div>
+        <div class="chip">${icon("USER",16,"#fff")}<span>${esc(S.user.username)}</span></div>
+        <button class="btn ghost" id="logout">${icon("LOGOUT",16,"#fff")}<span>Log Out</span></button>
+      </div></div>
+    <div class="body">
+      <div class="cards">
+        <div class="stat" id="cProfit">${badge("CHART",46,"#2F9E68")}<div class="tx"><div class="t">Estimated Profit / Loss</div><div class="v"></div><div class="s"></div></div></div>
+        <div class="stat click" id="cRemain" data-tip="Click to see the remaining kilograms per fish">${badge("BOX",46,"#0E7C86")}<div class="tx"><div class="t">Remaining Stock Today</div><div class="v"></div><div class="s"></div></div></div>
+        <div class="stat" id="cSales">${badge("CART",46,"#2B7BD6")}<div class="tx"><div class="t">Total Sales</div><div class="v"></div><div class="s"></div></div></div>
+        <div class="stat" id="cExp">${badge("WALLET",46,"#FF7A59")}<div class="tx"><div class="t">Total Expenses</div><div class="v"></div><div class="s"></div></div></div>
+      </div>
+      <div class="center">
+        <div class="bar">
+          <div class="seg" id="tabs">${tabs.map((t,i)=>`<button class="btn tab" data-i="${i}"></button>`).join("")}</div>
+          <div class="right"><div class="date">${icon("CALENDAR",16,"#6A7F8C")}<span>${new Date().toLocaleDateString("en-US",{weekday:"long",year:"numeric",month:"long",day:"numeric"})}</span></div>
+            <div class="seg"><button class="btn tab" id="pD">Daily</button><button class="btn tab" id="pW">Weekly (7 days)</button></div></div>
+        </div>
+        <div class="pane" id="pane"></div>
+      </div>
+    </div></div></div>`;
+  $("#logout").onclick=()=>{ S.user=null; showLogin(); };
+  $("#cRemain").onclick=openBreakdown;
+  $$("#tabs .btn").forEach(b=>b.onclick=()=>selectTab(+b.dataset.i));
+  $("#pD").onclick=()=>setPeriod(false); $("#pW").onclick=()=>setPeriod(true);
+  window.__tabs=tabs; selectTab(0); setPeriod(false);
+}
+function selectTab(i){
+  S.tab=i;
+  $$("#tabs .btn").forEach((b,k)=>{ const on=k===i; b.classList.toggle("on",on); b.innerHTML=icon(__tabs[k][1],16,on?"#fff":"#6A7F8C")+`<span>${esc(__tabs[k][0])}</span>`; });
+  renderPane();
+}
+function setPeriod(w){ S.weekly=w; $("#pD").classList.toggle("on",!w); $("#pW").classList.toggle("on",w); refreshAll(); }
+
+/* ---- CRUD panes (CrudPanel / StockPanel / SalesPanel / ExpensePanel) */
+const PANES=[
+  { addText:"Add Stock", noun:"stock row", hint:"Today's stock  ·  double-click a row to edit",
+    cols:[["ID",0],["Fish Type",0],["Incoming (kg)",1],["Leftover (kg)",1],["Sold (kg)",1],["Remaining (kg)",1],["Price / kg ("+PESO+")",1]],
+    rows:()=>todayStocks(), cells:s=>[s.id,s.fish,fmt(s.incoming),fmt(s.leftover),fmt(s.sold),fmt(s.remaining),fmt(s.price)], add:()=>stockForm(null), edit:r=>stockForm(r), del:delStock },
+  { addText:"Record Sale", noun:"sale", hint:"Stock is adjusted automatically  ·  double-click a row to edit",
+    cols:[["ID",0],["Date",0],["Fish Type",0],["Kg Sold",1],["Price / kg ("+PESO+")",1],["Total ("+PESO+")",1]],
+    rows:()=>sales(), cells:s=>[s.id,s.date,s.fish,fmt(s.kg),fmt(s.price),fmt(s.total)], add:addSale, edit:editSale, del:delSale },
+  { addText:"Add Capital / Expense", noun:"entry", hint:"Follows the Daily / Weekly view  ·  double-click a row to edit",
+    cols:[["ID",0],["Date",0],["Category",0],["Description",0],["Amount ("+PESO+")",1]],
+    rows:()=>expenses(), cells:e=>[e.id,e.date,catLabel(e.cat),e.desc,fmt(e.amount)], add:()=>expForm(null), edit:expForm, del:delExp },
+];
+function renderPane(){
+  const P=PANES[S.tab], pane=$("#pane"); if(!pane) return;
+  pane.innerHTML=`<div class="toolbar"><div class="l"><button class="btn primary" id="bAdd">${icon("PLUS",16,"#fff")}<span>${esc(P.addText)}</span></button>
+      <button class="btn outline" id="bEdit">${icon("EDIT",16,"#0E7C86")}<span>Edit</span></button>
+      <button class="btn outline" id="bDel">${icon("TRASH",16,"#D9485A")}<span>Delete</span></button></div><div class="hint">${esc(P.hint)}</div></div>
+    <div class="tcard"><div class="tscroll"><table><colgroup><col class="id">${P.cols.slice(1).map(()=>"<col>").join("")}</colgroup>
+      <thead><tr>${P.cols.map(c=>`<th class="${c[1]?"n":""}">${esc(c[0])}</th>`).join("")}</tr></thead><tbody id="tb"></tbody></table></div></div>`;
+  $("#bAdd").onclick=()=>P.add();
+  $("#bEdit").onclick=()=>withSel("edit",P);
+  $("#bDel").onclick=()=>withSel("delete",P);
+  fillTable();
+}
+function fillTable(){
+  const P=PANES[S.tab], tb=$("#tb"); if(!tb) return; const data=P.rows();
+  if(S.sel[S.tab]!=null && !data.some(r=>r.id===S.sel[S.tab])) S.sel[S.tab]=null;
+  tb.innerHTML=data.map(r=>`<tr class="r${r.id===S.sel[S.tab]?" sel":""}" data-id="${r.id}">${P.cells(r).map((v,i)=>`<td class="${P.cols[i][1]?"n":""}" title="${esc(v)}">${esc(v)}</td>`).join("")}</tr>`).join("");
+  $$("tr.r",tb).forEach(tr=>{ const id=+tr.dataset.id, row=data.find(x=>x.id===id);
+    tr.onclick=()=>{ S.sel[S.tab]=id; $$("tr.r",tb).forEach(x=>x.classList.toggle("sel",x===tr)); };
+    tr.ondblclick=()=>P.edit(row); });
+}
+document.addEventListener("keydown",e=>{ if(e.key==="Delete" && S.user && !document.querySelector(".scrim") && S.sel[S.tab]!=null){ const P=PANES[S.tab]; const r=P.rows().find(x=>x.id===S.sel[S.tab]); if(r) P.del(r); } });
+function withSel(verb,P){ const r=P.rows().find(x=>x.id===S.sel[S.tab]);
+  if(!r){ infoDlg("Select a row",`Please select a ${P.noun} in the table first, then choose ${verb}.`); return; }
+  (verb==="edit"?P.edit:P.del)(r); }
+
+function refreshAll(){
+  const sl=sales().reduce((a,b)=>a+b.total,0), ex=expenses().reduce((a,b)=>a+b.amount,0), profit=sl-ex;
+  const stocks=todayStocks(), rem=stocks.reduce((a,b)=>a+b.remaining,0), period=S.weekly?"Last 7 days":"Today";
+  const set=(id,v,col,note)=>{ const c=$(id); c.querySelector(".v").textContent=v; c.querySelector(".v").style.color=col; c.querySelector(".s").textContent=note; };
+  set("#cSales",money(sl),"#1B2B34",period); set("#cExp",money(ex),"#1B2B34",period);
+  set("#cProfit",(profit<0?"- ":"")+money(Math.abs(profit)),profit>=0?"#2F9E68":"#D9485A",profit>=0?period+"  ·  profit":period+"  ·  loss");
+  set("#cRemain",kg(rem),"#1B2B34",stocks.length?`${stocks.length} fish type(s)  ·  click for details`:"No stock added today");
+  $("#conn").textContent=describe();
+  fillTable();
+}
+
+/* ---- stocks */
+async function stockForm(ex){
+  const isNew=!ex;
+  const ok=await formDialog({title:isNew?"Add Stock / Leftover":"Edit Stock",iconKey:isNew?"PLUS":"EDIT",submitText:"Save",
+    fields:[{label:"Fish type  (e.g. Bangus, Tilapia, Galunggong)",icon:"FISH",value:isNew?"":ex.fish},
+            {label:"Incoming weight (kg)",icon:"BOX",iconColor:"#6A7F8C",value:isNew?"0":fmt(ex.incoming)},
+            {label:"Leftover from yesterday (kg)",icon:"BOX",iconColor:"#6A7F8C",value:isNew?"0":fmt(ex.leftover)},
+            {label:"Price per kg ("+PESO+")",icon:"COIN",iconColor:"#6A7F8C",value:isNew?"0":fmt(ex.price)}],
+    submit:([f,i,l,p])=>{ try{ const name=f.value.trim(), inn=parseNum(i.value), left=parseNum(l.value), pr=parseNum(p.value);
+        if(!name) return "Please enter the fish type.";
+        if(inn<0||left<0||pr<0||(inn===0&&left===0)) return "Weights and price cannot be negative, and the total weight must be more than 0.";
+        isNew?api.addStock(name,inn,left,pr):api.editStock(ex.id,name,inn,left,pr); return null;
+      }catch(e){ return e instanceof UserError?e.message:"Please enter valid numbers for weight and price."; } }});
+  if(ok) refreshAll();
+}
+async function delStock(s){
+  const note=s.sold>0?"\n\nSales already recorded for it will be kept.":"";
+  if(await confirmDialog("Delete Stock",`Delete today's stock of ${s.fish}?${note}`,"Delete",true)){ api.deleteStock(s.id); refreshAll(); }
+}
+/* ---- sales */
+async function addSale(){
+  const stocks=todayStocks().filter(s=>s.remaining>0);
+  if(!stocks.length){ warnDlg("No stock available","There is no fish with remaining stock today.\nPlease add stock first."); return; }
+  const ok=await formDialog({title:"Record Fish Sale",iconKey:"CART",submitText:"Record Sale",
+    fields:[{label:"Fish type",icon:"FISH",select:stocks.map(s=>s.fish)},{raw:'<div class="avail" id="avail"> </div>'},
+            {label:"Kilograms sold",icon:"BOX",iconColor:"#6A7F8C"},{label:"Selling price per kg ("+PESO+")",icon:"COIN",iconColor:"#6A7F8C"}],
+    extra:(rows)=>{ const sel=$("#f0",rows), price=$("#f2",rows), fill=()=>{ const s=stocks[Math.max(0,sel.selectedIndex)]; $("#avail",rows).textContent="Available: "+kg(s.remaining); price.value=s.price>0?fmt(s.price):""; };
+      sel.onchange=fill; fill(); },
+    submit:([fish,,k,p])=>{ try{ const kk=parseNum(k.value), pp=parseNum(p.value);
+        if(kk<=0||pp<=0) return "Kilograms sold and price must be greater than zero.";
+        api.recordSale(fish.value,kk,pp); return null;
+      }catch(e){ return e instanceof UserError?e.message:"Please enter valid numbers for kilograms and price."; } }});
+  if(ok) refreshAll();
+}
+async function editSale(sale){
+  const ok=await formDialog({title:"Edit Sale",iconKey:"EDIT",submitText:"Save",
+    fields:[{label:"Fish",icon:"FISH",readonly:true,value:`${sale.fish}   (${sale.date})`},
+            {label:"Kilograms sold",icon:"BOX",iconColor:"#6A7F8C",value:fmt(sale.kg)},{label:"Selling price per kg ("+PESO+")",icon:"COIN",iconColor:"#6A7F8C",value:fmt(sale.price)}],
+    submit:([,k,p])=>{ try{ const kk=parseNum(k.value), pp=parseNum(p.value);
+        if(kk<=0||pp<=0) return "Kilograms sold and price must be greater than zero.";
+        api.updateSale(sale.id,kk,pp); return null;
+      }catch(e){ return e instanceof UserError?e.message:"Please enter valid numbers for kilograms and price."; } }});
+  if(ok) refreshAll();
+}
+async function delSale(s){
+  if(await confirmDialog("Delete Sale",`Delete the sale of ${kg(s.kg)} ${s.fish} (${money(s.total)})?\n\nThe kilograms will be returned to the stock of ${s.date}.`,"Delete",true)){ api.deleteSale(s.id); refreshAll(); }
+}
+/* ---- capital & expenses */
+async function expForm(ex){
+  const isNew=!ex;
+  const ok=await formDialog({title:isNew?"Add Capital / Expense":"Edit Capital / Expense",iconKey:isNew?"WALLET":"EDIT",submitText:"Save",
+    fields:[{label:"Category",icon:"WALLET",select:CATS.map(c=>c[1])},{label:"Description  (e.g. Ice, Plastic bags, Fish batch)",value:isNew?"":ex.desc},
+            {label:"Amount ("+PESO+")",icon:"COIN",iconColor:"#6A7F8C",value:isNew?"":fmt(ex.amount)}],
+    extra:(rows)=>{ if(!isNew) $("#f0",rows).selectedIndex=Math.max(0,CATS.findIndex(c=>c[0]===ex.cat)); },
+    submit:([c,d,a])=>{ try{ const amt=parseNum(a.value); if(amt<=0) return "Amount must be greater than zero.";
+        const code=CATS[c.selectedIndex][0], text=d.value.trim(); isNew?api.addExpense(code,text,amt):api.updateExpense(ex.id,code,text,amt); return null;
+      }catch(e){ return e instanceof UserError?e.message:"Please enter a valid amount."; } }});
+  if(ok) refreshAll();
+}
+async function delExp(r){
+  const what=r.desc||catLabel(r.cat);
+  if(await confirmDialog("Delete Entry",`Delete "${what}" (${money(r.amount)})?`,"Delete",true)){ api.deleteExpense(r.id); refreshAll(); }
+}
+/* ---- remaining-stock breakdown */
+function openBreakdown(){
+  const stocks=todayStocks();
+  if(!stocks.length){ infoDlg("Remaining Stock","No fish stock has been added today."); return; }
+  const m=new Map(); let total=0; stocks.forEach(s=>{ m.set(s.fish,(m.get(s.fish)||0)+s.remaining); total+=s.remaining; });
+  const rows=[...m].map(([f,v])=>[f,kg(v),(total>0?v/total*100:0).toFixed(1)+"%"]).concat([["TOTAL",kg(total),"100.0%"]]);
+  modal({title:"Remaining Kilograms by Fish",iconKey:"BOX",
+    build:(el)=>{ el.innerHTML=`<div style="background:#fff;border-radius:9px;box-shadow:inset 0 0 0 1px var(--border);padding:4px;min-width:420px;max-height:300px;overflow:auto"><table class="bd"><thead><tr><th>Fish Type</th><th class="n">Remaining</th><th class="n">Share</th></tr></thead><tbody>
+      ${rows.map((r,i)=>`<tr class="r"><td>${esc(r[0])}</td><td class="n">${r[1]}</td><td class="n">${r[2]}</td></tr>`).join("")}</tbody></table></div>`; },
+    buttons:(b,m)=>b.append(mkBtn("Close","outline",null,()=>m.close(true),{def:true}))});
+}
+
+showLogin();
+</script>
+</body>
+</html>
